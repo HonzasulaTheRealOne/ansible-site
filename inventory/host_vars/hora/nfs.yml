@@ -1,0 +1,12 @@
+---
+nfs_peer_ipv6: "2001:718:1c01:21:250:56ff:fe8e:7ff2"
+
+nfs_export_path: /srv/nfs/shared
+nfs_export_mode: "0777"
+nfs_export_options: "rw,sync,root_squash,no_subtree_check,sec=sys"
+
+nfs_firewall_zone: home
+
+nfs_remote_path: /srv/nfs/shared
+nfs_mount_path: /mnt/ori
+nfs_mount_options: "rw,vers=4,proto=tcp6,sec=sys,_netdev,nofail,nosuid,nodev"

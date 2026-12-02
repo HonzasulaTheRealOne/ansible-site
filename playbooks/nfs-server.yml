@@ -1,0 +1,72 @@
+---
+- name: Instalace a konfigurace NFS serveru
+  hosts: servers
+  become: true
+
+  tasks:
+    - name: Nainstalovat NFS balicky
+      ansible.builtin.dnf:
+        name: nfs-utils
+        state: present
+
+    - name: Vytvorit sdileny adresar
+      ansible.builtin.file:
+        path: "{{ nfs_export_path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ nfs_export_mode }}"
+
+    - name: Vytvorit adresar pro konfiguraci exportu
+      ansible.builtin.file:
+        path: /etc/exports.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Nastavit export NFS adresare
+      ansible.builtin.template:
+        src: exports.j2
+        dest: /etc/exports.d/shared.exports
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restartovat NFS server
+
+    - name: Nastavit podporovane verze NFS
+      community.general.ini_file:
+        path: /etc/nfs.conf
+        section: nfsd
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        state: present
+      loop:
+        - option: vers3
+          value: "n"
+        - option: vers4
+          value: "y"
+      notify: Restartovat NFS server
+
+    - name: Povolit NFS pouze pro Stepiho
+      ansible.posix.firewalld:
+        zone: "{{ nfs_firewall_zone }}"
+        rich_rule: >-
+          rule family="ipv6"
+          source address="{{ nfs_peer_ipv6 }}/128"
+          port port="2049" protocol="tcp" accept
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Spustit a povolit NFS server
+      ansible.builtin.systemd_service:
+        name: nfs-server
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restartovat NFS server
+      ansible.builtin.systemd_service:
+        name: nfs-server
+        state: restarted
